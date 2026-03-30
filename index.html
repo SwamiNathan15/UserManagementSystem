@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UserVault – MERN Auth & RBAC System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --accent3: #43e97b;
+    --warn: #ffa94d;
+    --text: #e8e8f0;
+    --text2: #8888aa;
+    --admin: #ff6584;
+    --moderator: #ffa94d;
+    --user: #6c63ff;
+    --viewer: #43e97b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+ 
+  /* ── BACKGROUND MESH ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 20%, rgba(108,99,255,0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 80% 80%, rgba(255,101,132,0.06) 0%, transparent 70%),
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.015) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,0.015) 40px);
+    pointer-events: none;
+  }
+ 
+  /* ── LAYOUT ── */
+  #app { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+ 
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: 240px; min-height: 100vh; background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 24px 0; flex-shrink: 0;
+    transition: transform 0.3s ease;
+  }
+  .logo {
+    padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .logo-mark {
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .logo-sub { font-size: 10px; color: var(--text2); letter-spacing: 2px; margin-top: 2px; }
+  .nav-section { padding: 0 12px; margin-bottom: 8px; }
+  .nav-label {
+    font-size: 9px; letter-spacing: 2.5px; color: var(--text2);
+    text-transform: uppercase; padding: 8px 8px 4px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 12px; color: var(--text2); transition: all 0.15s ease;
+    position: relative;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(108,99,255,0.15); color: var(--accent); }
+  .nav-item.active::before {
+    content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+    width: 3px; height: 60%; background: var(--accent); border-radius: 0 3px 3px 0;
+  }
+  .nav-icon { font-size: 14px; width: 18px; text-align: center; }
+  .nav-badge {
+    margin-left: auto; font-size: 9px; background: var(--accent2);
+    color: white; padding: 2px 6px; border-radius: 20px; font-weight: 600;
+  }
+ 
+  /* Sidebar user info */
+  .sidebar-user {
+    margin-top: auto; padding: 16px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .current-user-info {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .cu-avatar {
+    width: 34px; height: 34px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; font-family: 'Syne', sans-serif;
+    flex-shrink: 0;
+  }
+  .cu-name { font-size: 12px; font-weight: 600; font-family: 'Syne', sans-serif; }
+  .cu-role { font-size: 10px; color: var(--text2); }
+  .logout-btn {
+    margin-top: 10px; width: 100%; padding: 8px; background: transparent;
+    border: 1px solid var(--border); border-radius: 6px; color: var(--text2);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .logout-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+ 
+  /* ── MAIN ── */
+  #main { flex: 1; overflow-y: auto; }
+  .page { display: none; padding: 32px 36px; }
+  .page.active { display: block; }
+ 
+  /* ── HEADER ── */
+  .page-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 32px;
+  }
+  .page-title {
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 28px;
+    letter-spacing: -1px; line-height: 1.1;
+  }
+  .page-subtitle { font-size: 12px; color: var(--text2); margin-top: 4px; }
+ 
+  /* ── STATS ROW ── */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .stat-card.s1::after { background: linear-gradient(90deg, var(--accent), transparent); }
+  .stat-card.s2::after { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .stat-card.s3::after { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .stat-card.s4::after { background: linear-gradient(90deg, var(--warn), transparent); }
+  .stat-icon { font-size: 22px; margin-bottom: 10px; }
+  .stat-val {
+    font-family: 'Syne', sans-serif; font-size: 30px; font-weight: 800; line-height: 1;
+  }
+  .stat-lbl { font-size: 11px; color: var(--text2); margin-top: 4px; }
+  .stat-change { font-size: 10px; color: var(--accent3); margin-top: 6px; }
+ 
+  /* ── TABLE ── */
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden; margin-bottom: 24px;
+  }
+  .panel-header {
+    padding: 18px 22px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel-title {
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px;
+  }
+  .panel-actions { display: flex; gap: 8px; align-items: center; }
+  .search-box {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 7px;
+    padding: 7px 12px; color: var(--text); font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; width: 200px; outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    padding: 10px 18px; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--text2); text-align: left; font-weight: 500;
+    border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.02);
+  }
+  td { padding: 14px 18px; font-size: 12px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .avatar-cell { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; font-family: 'Syne', sans-serif; flex-shrink: 0;
+  }
+  .user-name { font-weight: 600; font-family: 'Syne', sans-serif; font-size: 13px; }
+  .user-email { font-size: 11px; color: var(--text2); }
+ 
+  /* ── BADGES ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 20px; font-size: 10px; font-weight: 600;
+    letter-spacing: 0.5px; text-transform: uppercase;
+  }
+  .badge-admin { background: rgba(255,101,132,0.15); color: var(--admin); border: 1px solid rgba(255,101,132,0.3); }
+  .badge-moderator { background: rgba(255,169,77,0.15); color: var(--moderator); border: 1px solid rgba(255,169,77,0.3); }
+  .badge-user { background: rgba(108,99,255,0.15); color: var(--user); border: 1px solid rgba(108,99,255,0.3); }
+  .badge-viewer { background: rgba(67,233,123,0.15); color: var(--viewer); border: 1px solid rgba(67,233,123,0.3); }
+  .badge-active { background: rgba(67,233,123,0.12); color: var(--accent3); border: 1px solid rgba(67,233,123,0.25); }
+  .badge-inactive { background: rgba(136,136,170,0.12); color: var(--text2); border: 1px solid rgba(136,136,170,0.2); }
+ 
+  /* ── BUTTONS ── */
+  .btn {
+    padding: 8px 16px; border-radius: 7px; font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; cursor: pointer; transition: all 0.15s ease; border: none;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #7c75ff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(108,99,255,0.4); }
+  .btn-danger { background: rgba(255,101,132,0.15); color: var(--accent2); border: 1px solid rgba(255,101,132,0.3); }
+  .btn-danger:hover { background: rgba(255,101,132,0.25); }
+  .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--surface2); color: var(--text); }
+  .btn-sm { padding: 5px 10px; font-size: 10px; }
+  .btn-success { background: rgba(67,233,123,0.15); color: var(--accent3); border: 1px solid rgba(67,233,123,0.3); }
+  .btn-success:hover { background: rgba(67,233,123,0.25); }
+ 
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px; width: 460px; max-width: 95vw;
+    animation: slideUp 0.2s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .modal-title {
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; margin-bottom: 6px;
+  }
+  .modal-sub { font-size: 11px; color: var(--text2); margin-bottom: 24px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text2); margin-bottom: 6px; display: block; }
+  .form-control {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; color: var(--text);
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .form-control:focus { border-color: var(--accent); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; }
+  select.form-control { cursor: pointer; }
+ 
+  /* ── AUTH SCREEN ── */
+  #auth-screen {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; background: var(--bg); padding: 20px;
+  }
+  .auth-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 40px; width: 400px; max-width: 100%;
+  }
+  .auth-logo {
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 26px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+  .auth-tagline { font-size: 12px; color: var(--text2); margin-bottom: 30px; }
+  .auth-tabs { display: flex; gap: 0; margin-bottom: 24px; background: var(--surface2); border-radius: 9px; padding: 3px; }
+  .auth-tab {
+    flex: 1; padding: 8px; border-radius: 7px; text-align: center; cursor: pointer;
+    font-size: 11px; color: var(--text2); transition: all 0.15s;
+  }
+  .auth-tab.active { background: var(--accent); color: white; }
+  .auth-error {
+    background: rgba(255,101,132,0.1); border: 1px solid rgba(255,101,132,0.3);
+    color: var(--accent2); border-radius: 7px; padding: 10px 12px; font-size: 11px;
+    margin-bottom: 14px; display: none;
+  }
+  .demo-accounts {
+    margin-top: 20px; padding: 14px; background: var(--surface2);
+    border-radius: 10px; border: 1px dashed var(--border);
+  }
+  .demo-title { font-size: 10px; color: var(--text2); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+  .demo-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 0; font-size: 11px;
+  }
+  .demo-creds { color: var(--text2); }
+  .demo-fill { background: none; border: none; color: var(--accent); font-size: 10px; cursor: pointer; font-family: inherit; }
+  .demo-fill:hover { color: var(--accent2); }
+ 
+  /* ── PERMISSIONS PAGE ── */
+  .role-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px; }
+  .role-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    position: relative;
+  }
+  .role-card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .role-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .role-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; }
+  .role-count { font-size: 11px; color: var(--text2); margin-left: auto; }
+  .perm-list { display: flex; flex-direction: column; gap: 6px; }
+  .perm-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--text2); padding: 5px 0;
+  }
+  .perm-check { font-size: 12px; }
+  .perm-on { color: var(--accent3); }
+  .perm-off { color: rgba(136,136,170,0.4); }
+ 
+  /* ── PROFILE PAGE ── */
+  .profile-layout { display: grid; grid-template-columns: 280px 1fr; gap: 20px; }
+  .profile-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 24px; text-align: center;
+  }
+  .profile-avatar {
+    width: 80px; height: 80px; border-radius: 20px; margin: 0 auto 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: 800; font-family: 'Syne', sans-serif;
+  }
+  .profile-name {
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; margin-bottom: 4px;
+  }
+  .profile-role-badge { margin: 8px auto; display: inline-flex; }
+  .profile-stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .profile-stat { background: var(--surface2); border-radius: 8px; padding: 12px; }
+  .profile-stat-val { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 20px; }
+  .profile-stat-lbl { font-size: 10px; color: var(--text2); }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .info-field { }
+  .info-label { font-size: 10px; letter-spacing: 1px; color: var(--text2); text-transform: uppercase; margin-bottom: 6px; }
+  .info-val { font-size: 13px; background: var(--surface2); border-radius: 7px; padding: 9px 12px; border: 1px solid var(--border); }
+ 
+  /* ── API DOCS PAGE ── */
+  .endpoint-list { display: flex; flex-direction: column; gap: 3px; }
+  .endpoint-item {
+    display: grid; grid-template-columns: 80px 1fr 180px auto;
+    align-items: center; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+    padding: 12px 16px; cursor: pointer; transition: border-color 0.15s ease;
+  }.endpoint-item:hover { border-color: var(--accent); }
+  .method {
+    font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 5px; text-align: center; letter-spacing: 0.5px;
+  }
+  .method-get { background: rgba(67,233,123,0.15); color: var(--accent3); }
+  .method-post { background: rgba(108,99,255,0.15); color: var(--accent); }
+  .method-put { background: rgba(255,169,77,0.15); color: var(--warn); }
+  .method-delete { background: rgba(255,101,132,0.15); color: var(--accent2); }
+  .endpoint-path { font-size: 12px; font-family: 'JetBrains Mono', monospace; }
+  .endpoint-desc { font-size: 11px; color: var(--text2); }
+  .endpoint-auth { font-size: 10px; }
+ 
+  /* ── ARCH PAGE ── */
+  .arch-diagram {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 28px; margin-bottom: 20px;
+  }
+  .arch-layer {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px;
+  }
+  .arch-layer-icon { font-size: 24px; width: 40px; text-align: center; }
+  .arch-layer-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; }
+  .arch-layer-tech { font-size: 11px; color: var(--text2); margin-top: 3px; }
+  .arch-arrow { text-align: center; color: var(--text2); font-size: 18px; margin: -6px 0; }
+  .tech-stack { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 20px; }
+  .tech-item {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; text-align: center;
+  }
+  .tech-icon { font-size: 24px; margin-bottom: 6px; }
+  .tech-name { font-size: 11px; font-weight: 600; font-family: 'Syne', sans-serif; }
+  .tech-role { font-size: 10px; color: var(--text2); margin-top: 2px; }
+ 
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 999;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 18px; font-size: 12px; display: flex; align-items: center; gap: 10px;
+    transform: translateY(80px); opacity: 0; transition: all 0.3s ease;
+    min-width: 240px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: rgba(67,233,123,0.4); }
+  .toast.error { border-color: rgba(255,101,132,0.4); }
+ 
+  /* ── ACTIVITY LOG ── */
+  .log-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 18px; border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 11px;
+  }
+  .log-item:last-child { border-bottom: none; }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 2px; flex-shrink: 0; }
+  .log-time { color: var(--text2); font-size: 10px; margin-left: auto; white-space: nowrap; }
+  .log-action { color: var(--text); }
+ 
+  /* ── JWT VIEWER ── */
+  .jwt-display {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; font-size: 11px; line-height: 1.8; word-break: break-all;
+  }
+  .jwt-header { color: var(--accent2); }
+  .jwt-payload { color: var(--accent3); }
+  .jwt-sig { color: var(--accent); }
+  .jwt-dot { color: var(--text2); }
+  .decoded-block {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px; font-size: 11px; margin-top: 10px; white-space: pre; line-height: 1.7;
+  }
+ 
+  /* ── RESPONSIVE ADJUSTMENTS ── */
+  @media (max-width: 900px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .profile-layout { grid-template-columns: 1fr; }
+    .role-grid { grid-template-columns: 1fr; }
+    .tech-stack { grid-template-columns: repeat(3, 1fr); }
+    .endpoint-item { grid-template-columns: 60px 1fr; }
+    .endpoint-desc, .endpoint-auth { display: none; }
+  }
+ 
+  /* ── PERMISSION DENIED ── */
+  .denied-banner {
+    background: rgba(255,101,132,0.08); border: 1px solid rgba(255,101,132,0.3);
+    border-radius: 10px; padding: 14px 18px; font-size: 12px; color: var(--accent2);
+    margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+  }
+</style>
+</head>
+<body>
+ 
+<!-- ════════════════════════════════════════════
+     AUTH SCREEN
+════════════════════════════════════════════ -->
+<div id="auth-screen">
+  <div style="position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(108,99,255,0.1) 0%,transparent 70%)"></div>
+  <div class="auth-card" style="position:relative;z-index:1">
+    <div class="auth-logo">⬡ UserVault</div>
+    <div class="auth-tagline">Secure MERN Auth + RBAC System</div>
+ 
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchAuthTab('login')">Sign In</div>
+      <div class="auth-tab" onclick="switchAuthTab('register')">Register</div>
+    </div>
+ 
+    <div id="auth-error" class="auth-error"></div>
+ 
+    <!-- LOGIN -->
+    <div id="login-form">
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" id="login-email" class="form-control" placeholder="user@example.com" value="admin@uservault.io">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="login-password" class="form-control" placeholder="••••••••" value="admin123">
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="handleLogin()">
+        🔐 Sign In
+      </button>
+    </div>
+ 
+    <!-- REGISTER -->
+    <div id="register-form" style="display:none">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">First Name</label>
+          <input type="text" id="reg-first" class="form-control" placeholder="John">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Last Name</label>
+          <input type="text" id="reg-last" class="form-control" placeholder="Doe">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <input type="email" id="reg-email" class="form-control" placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="reg-password" class="form-control" placeholder="Min 8 chars">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Role</label>
+        <select id="reg-role" class="form-control">
+          <option value="viewer">Viewer</option>
+          <option value="user" selected>User</option>
+          <option value="moderator">Moderator</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;padding:11px" onclick="handleRegister()">
+        ✨ Create Account
+      </button>
+    </div>
+ 
+    <div class="demo-accounts">
+      <div class="demo-title">⚡ Demo Accounts</div>
+      <div class="demo-row">
+        <span class="badge badge-admin">admin</span>
+        <span class="demo-creds">admin@uservault.io / admin123</span>
+        <button class="demo-fill" onclick="fillDemo('admin@uservault.io','admin123')">Fill →</button>
+      </div>
+      <div class="demo-row">
+        <span class="badge badge-moderator">mod</span>
+        <span class="demo-creds">mod@uservault.io / mod123</span>
+        <button class="demo-fill" onclick="fillDemo('mod@uservault.io','mod123')">Fill →</button>
+      </div>
+      <div class="demo-row">
+        <span class="badge badge-user">user</span>
+        <span class="demo-creds">user@uservault.io / user123</span>
+        <button class="demo-fill" onclick="fillDemo('user@uservault.io','user123')">Fill →</button>
+      </div>
+    </div>
+  </div>
+</div>
+ 
+<!-- ════════════════════════════════════════════
+     MAIN APP
+════════════════════════════════════════════ -->
+<div id="app" style="display:none">
+  <!-- SIDEBAR -->
+  <nav id="sidebar">
+    <div class="logo">
+      <div class="logo-mark">⬡ UserVault</div>
+      <div class="logo-sub">MERN RBAC SYSTEM</div>
+    </div>
+ 
+    <div class="nav-section">
+      <div class="nav-label">Main</div>
+      <div class="nav-item active" onclick="nav('dashboard')">
+        <span class="nav-icon">◈</span> Dashboard</div>
+      <div class="nav-item" onclick="nav('users')">
+        <span class="nav-icon">◉</span> Users
+        <span class="nav-badge" id="user-count-badge">6</span>
+      </div>
+      <div class="nav-item" onclick="nav('roles')">
+        <span class="nav-icon">◎</span> Roles & Perms
+      </div>
+    </div>
+ 
+    <div class="nav-section">
+      <div class="nav-label">Account</div>
+      <div class="nav-item" onclick="nav('profile')">
+        <span class="nav-icon">◷</span> My Profile
+      </div>
+      <div class="nav-item" onclick="nav('jwt')">
+        <span class="nav-icon">◬</span> JWT Token
+      </div>
+    </div>
+ 
+    <div class="nav-section">
+      <div class="nav-label">Docs</div>
+      <div class="nav-item" onclick="nav('api')">
+        <span class="nav-icon">◫</span> REST API
+      </div>
+      <div class="nav-item" onclick="nav('arch')">
+        <span class="nav-icon">◨</span> Architecture
+      </div>
+    </div>
+ 
+    <div class="sidebar-user">
+      <div class="current-user-info">
+        <div class="cu-avatar" id="sidebar-avatar"></div>
+        <div>
+          <div class="cu-name" id="sidebar-name">—</div>
+          <div class="cu-role" id="sidebar-role">—</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="logout()">⎋ Sign Out</button>
+    </div>
+  </nav>
+ 
+  <!-- PAGES -->
+  <div id="main">
+ 
+    <!-- ── DASHBOARD ── -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-subtitle">System overview and activity monitor</div>
+        </div>
+        <div id="dash-admin-actions"></div>
+      </div>
+ 
+      <div class="stats-row">
+        <div class="stat-card s1">
+          <div class="stat-icon">◉</div>
+          <div class="stat-val" id="stat-total">6</div>
+          <div class="stat-lbl">Total Users</div>
+          <div class="stat-change">↑ +2 this week</div>
+        </div>
+        <div class="stat-card s2">
+          <div class="stat-icon">⬡</div>
+          <div class="stat-val">4</div>
+          <div class="stat-lbl">Active Roles</div>
+          <div class="stat-change">admin · mod · user · viewer</div>
+        </div>
+        <div class="stat-card s3">
+          <div class="stat-icon">◈</div>
+          <div class="stat-val" id="stat-active">5</div>
+          <div class="stat-lbl">Active Sessions</div>
+          <div class="stat-change">↑ JWT tokens live</div>
+        </div>
+        <div class="stat-card s4">
+          <div class="stat-icon">◬</div>
+          <div class="stat-val">12</div>
+          <div class="stat-lbl">API Endpoints</div>
+          <div class="stat-change">REST · Auth · CRUD</div>
+        </div>
+      </div>
+ 
+      <div style="display:grid;grid-template-columns:1fr 340px;gap:20px">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Recent Users</div>
+            <button class="btn btn-ghost btn-sm" onclick="nav('users')">View All →</button>
+          </div>
+          <table>
+            <thead><tr>
+              <th>User</th><th>Role</th><th>Status</th><th>Joined</th>
+            </tr></thead>
+            <tbody id="dash-users-table"></tbody>
+          </table>
+        </div>
+ 
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Activity Log</div>
+          </div>
+          <div id="activity-log"></div>
+        </div>
+      </div>
+    </div>
+ 
+    <!-- ── USERS ── -->
+    <div id="page-users" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">User Management</div>
+          <div class="page-subtitle">Manage accounts, roles, and access</div>
+        </div>
+        <div id="add-user-btn-container"></div>
+      </div>
+      <div id="users-perm-notice"></div>
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">All Users</div>
+          <div class="panel-actions">
+            <input type="text" class="search-box" id="user-search" placeholder="🔍 Search users…" oninput="filterUsers()">
+          </div>
+        </div>
+        <table>
+          <thead><tr>
+            <th>User</th><th>Role</th><th>Status</th><th>Last Active</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="users-table"></tbody>
+        </table>
+      </div>
+    </div>
+ 
+    <!-- ── ROLES & PERMISSIONS ── -->
+    <div id="page-roles" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Roles & Permissions</div>
+          <div class="page-subtitle">RBAC matrix — access control definitions</div>
+        </div>
+      </div>
+ 
+      <div class="role-grid" id="role-grid"></div>
+ 
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Permission Matrix</div>
+        </div>
+        <table>
+          <thead><tr>
+            <th>Permission</th>
+            <th><span class="badge badge-admin">Admin</span></th>
+            <th><span class="badge badge-moderator">Moderator</span></th>
+            <th><span class="badge badge-user">User</span></th>
+            <th><span class="badge badge-viewer">Viewer</span></th>
+          </tr></thead>
+          <tbody id="perm-matrix"></tbody>
+        </table>
+      </div>
+    </div>
+ 
+    <!-- ── PROFILE ── -->
+    <div id="page-profile" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">My Profile</div>
+          <div class="page-subtitle">View and edit your account information</div>
+        </div>
+        <button class="btn btn-primary" onclick="openEditProfile()">✎ Edit Profile</button>
+      </div>
+      <div class="profile-layout">
+        <div>
+          <div class="profile-card" id="profile-card"></div>
+        </div>
+        <div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Account Details</div></div>
+            <div style="padding:20px">
+              <div class="info-grid" id="profile-details"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Security</div></div>
+            <div style="padding:20px">
+              <div class="info-grid">
+                <div class="info-field">
+                  <div class="info-label">Password Hash</div>
+                  <div class="info-val" style="font-size:10px;letter-spacing:1px">bcrypt · $2b$12$...</div>
+                </div>
+                <div class="info-field">
+                  <div class="info-label">Auth Method</div>
+                  <div class="info-val">JWT Bearer Token</div>
+                </div>
+                <div class="info-field">
+                  <div class="info-label">Token Expiry</div>
+                  <div class="info-val">24 hours</div>
+                </div>
+                <div class="info-field">
+                  <div class="info-label">MFA Status</div>
+                  <div class="info-val" style="color:var(--warn)">⚠ Not Enabled</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div><!-- ── JWT VIEWER ── -->
+    <div id="page-jwt" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">JWT Token Inspector</div>
+          <div class="page-subtitle">View your current authentication token</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title">Encoded Token</div></div>
+          <div style="padding:18px">
+            <div class="jwt-display" id="jwt-encoded"></div>
+            <div style="margin-top:12px;font-size:11px;color:var(--text2)">
+              <span style="color:var(--accent2)">■</span> Header &nbsp;
+              <span style="color:var(--accent3)">■</span> Payload &nbsp;
+              <span style="color:var(--accent)">■</span> Signature
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="panel" style="margin-bottom:16px">
+            <div class="panel-header"><div class="panel-title">Header</div></div>
+            <div style="padding:18px">
+              <div class="decoded-block" id="jwt-header-decoded" style="color:var(--accent2)"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">Payload</div></div>
+            <div style="padding:18px">
+              <div class="decoded-block" id="jwt-payload-decoded" style="color:var(--accent3)"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+ 
+    <!-- ── REST API ── -->
+    <div id="page-api" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">REST API Reference</div>
+          <div class="page-subtitle">Express.js backend endpoint documentation</div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-size:11px">
+          <span style="color:var(--text2)">Base URL: </span>
+          <span style="color:var(--accent)">https://api.uservault.io/v1</span>
+        </div>
+      </div>
+ 
+      <div class="panel" style="margin-bottom:20px">
+        <div class="panel-header"><div class="panel-title">🔐 Auth Endpoints</div></div>
+        <div style="padding:14px 12px" class="endpoint-list" id="auth-endpoints"></div>
+      </div>
+      <div class="panel" style="margin-bottom:20px">
+        <div class="panel-header"><div class="panel-title">👤 User Endpoints</div></div>
+        <div style="padding:14px 12px" class="endpoint-list" id="user-endpoints"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">⬡ Role & Permission Endpoints</div></div>
+        <div style="padding:14px 12px" class="endpoint-list" id="role-endpoints"></div>
+      </div>
+    </div>
+ 
+    <!-- ── ARCHITECTURE ── -->
+    <div id="page-arch" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">System Architecture</div>
+          <div class="page-subtitle">MERN Stack · JWT Auth · RBAC Design</div>
+        </div>
+      </div>
+ 
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px">
+        <div class="arch-diagram">
+          <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin-bottom:16px;color:var(--text2);letter-spacing:1px">REQUEST FLOW</div>
+          <div class="arch-layer">
+            <div class="arch-layer-icon">🌐</div>
+            <div><div class="arch-layer-name">Client (React.js)</div><div class="arch-layer-tech">Axios · Redux · React Router</div></div>
+          </div>
+          <div class="arch-arrow">⬇</div>
+          <div class="arch-layer" style="border-color:rgba(108,99,255,0.4)">
+            <div class="arch-layer-icon">🔐</div>
+            <div><div class="arch-layer-name">JWT Middleware</div><div class="arch-layer-tech">jsonwebtoken · bcryptjs · express-validator</div></div>
+          </div>
+          <div class="arch-arrow">⬇</div>
+          <div class="arch-layer" style="border-color:rgba(255,169,77,0.4)">
+            <div class="arch-layer-icon">⚙️</div>
+            <div><div class="arch-layer-name">Express.js API</div><div class="arch-layer-tech">Routes · Controllers · RBAC Guards</div></div>
+          </div>
+          <div class="arch-arrow">⬇</div>
+          <div class="arch-layer" style="border-color:rgba(67,233,123,0.4)">
+            <div class="arch-layer-icon">🍃</div>
+            <div><div class="arch-layer-name">MongoDB Atlas</div><div class="arch-layer-tech">Mongoose ODM · User/Role Models</div></div>
+          </div>
+        </div>
+ 
+        <div class="arch-diagram">
+          <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin-bottom:16px;color:var(--text2);letter-spacing:1px">AUTH FLOW</div>
+          <div style="font-size:11px;line-height:2;color:var(--text2)">
+            <div style="padding:8px 12px;background:var(--surface2);border-radius:7px;margin-bottom:6px">
+              <span style="color:var(--accent2)">1.</span> POST /auth/register → <span style="color:var(--accent3)">bcrypt.hash(password, 12)</span>
+            </div>
+            <div style="padding:8px 12px;background:var(--surface2);border-radius:7px;margin-bottom:6px">
+              <span style="color:var(--accent2)">2.</span> POST /auth/login → <span style="color:var(--accent3)">bcrypt.compare() → jwt.sign()</span>
+            </div>
+            <div style="padding:8px 12px;background:var(--surface2);border-radius:7px;margin-bottom:6px">
+              <span style="color:var(--accent2)">3.</span> Request → <span style="color:var(--accent3)">Bearer token → jwt.verify()</span>
+            </div>
+            <div style="padding:8px 12px;background:var(--surface2);border-radius:7px;margin-bottom:6px">
+              <span style="color:var(--accent2)">4.</span> Decoded → <span style="color:var(--accent3)">req.user.role → checkPermission()</span>
+            </div>
+            <div style="padding:8px 12px;background:var(--surface2);border-radius:7px">
+              <span style="color:var(--accent2)">5.</span> Authorized → <span style="color:var(--accent3)">Controller → Mongoose → Response</span>
+            </div>
+          </div>
+          <div style="margin-top:16px;padding:14px;background:var(--surface2);border-radius:9px;border:1px dashed var(--border)">
+            <div style="font-size:10px;letter-spacing:1px;color:var(--text2);margin-bottom:8px">JWT PAYLOAD STRUCTURE</div>
+            <div style="font-size:11px;line-height:1.9;color:var(--accent3)">
+              { userId, email, role, permissions, iat, exp }
+            </div>
+          </div>
+        </div>
+      </div><div class="panel">
+        <div class="panel-header"><div class="panel-title">Tech Stack</div></div>
+        <div style="padding:20px">
+          <div class="tech-stack">
+            <div class="tech-item">
+              <div class="tech-icon">⚛️</div>
+              <div class="tech-name">React.js</div>
+              <div class="tech-role">Frontend UI</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">🚀</div>
+              <div class="tech-name">Express.js</div>
+              <div class="tech-role">REST API Server</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">🍃</div>
+              <div class="tech-name">MongoDB</div>
+              <div class="tech-role">Database</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">💚</div>
+              <div class="tech-name">Node.js</div>
+              <div class="tech-role">Runtime</div>
+            </div>
+            <div class="tech-item">
+              <div class="tech-icon">🔐</div>
+              <div class="tech-name">JWT + bcrypt</div>
+              <div class="tech-role">Auth & Security</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+ 
+  </div><!-- /main -->
+</div><!-- /app -->
+ 
+<!-- ── MODALS ── -->
+<div class="modal-overlay" id="modal-add-user">
+  <div class="modal">
+    <div class="modal-title">Add New User</div>
+    <div class="modal-sub">Create a new account with role assignment</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">First Name</label>
+        <input type="text" id="new-first" class="form-control" placeholder="John">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Last Name</label>
+        <input type="text" id="new-last" class="form-control" placeholder="Doe">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input type="email" id="new-email" class="form-control" placeholder="john@example.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input type="password" id="new-pass" class="form-control" placeholder="Min 8 characters">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Role</label>
+      <select id="new-role" class="form-control">
+        <option value="viewer">Viewer</option>
+        <option value="user" selected>User</option>
+        <option value="moderator">Moderator</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-user')">Cancel</button>
+      <button class="btn btn-primary" onclick="addUser()">✓ Create User</button>
+    </div>
+  </div>
+</div>
+ 
+<div class="modal-overlay" id="modal-edit-user">
+  <div class="modal">
+    <div class="modal-title">Edit User</div>
+    <div class="modal-sub">Modify user account details and role</div>
+    <input type="hidden" id="edit-uid">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">First Name</label>
+        <input type="text" id="edit-first" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Last Name</label>
+        <input type="text" id="edit-last" class="form-control">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input type="email" id="edit-email" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Role</label>
+      <select id="edit-role" class="form-control">
+        <option value="viewer">Viewer</option>
+        <option value="user">User</option>
+        <option value="moderator">Moderator</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Status</label>
+      <select id="edit-status" class="form-control">
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit-user')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEditUser()">✓ Save Changes</button>
+    </div>
+  </div>
+</div>
+ 
+<div class="modal-overlay" id="modal-edit-profile">
+  <div class="modal">
+    <div class="modal-title">Edit Profile</div>
+    <div class="modal-sub">Update your personal information</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">First Name</label>
+        <input type="text" id="prof-first" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Last Name</label>
+        <input type="text" id="prof-last" class="form-control">
+      </div>
+    </div><div class="form-group">
+      <label class="form-label">Email</label>
+      <input type="email" id="prof-email" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Bio</label>
+      <input type="text" id="prof-bio" class="form-control" placeholder="Short bio…">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit-profile')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProfile()">✓ Save Profile</button>
+    </div>
+  </div>
+</div>
+ 
+<div class="toast" id="toast">
+  <span id="toast-icon">✓</span>
+  <span id="toast-msg">Done</span>
+</div>
+ 
+<script>
+// ════════════════════════════════
+// STATE
+// ════════════════════════════════
+const COLORS = {
+  admin: '#ff6584', moderator: '#ffa94d', user: '#6c63ff', viewer: '#43e97b'
+};
+const ROLE_COLORS_BG = {
+  admin: 'rgba(255,101,132,0.2)', moderator: 'rgba(255,169,77,0.2)',
+  user: 'rgba(108,99,255,0.2)', viewer: 'rgba(67,233,123,0.2)'
+};
+ 
+let state = {
+  currentUser: null,
+  users: [
+    { id: 1, first: 'Aditya', last: 'Kumar', email: 'admin@uservault.io', password: 'admin123', role: 'admin', status: 'active', joined: '2024-01-10', lastActive: '2 min ago', bio: 'System Administrator' },
+    { id: 2, first: 'Priya', last: 'Sharma', email: 'mod@uservault.io', password: 'mod123', role: 'moderator', status: 'active', joined: '2024-02-14', lastActive: '1 hr ago', bio: 'Content Moderator' },
+    { id: 3, first: 'Rahul', last: 'Verma', email: 'user@uservault.io', password: 'user123', role: 'user', status: 'active', joined: '2024-03-01', lastActive: '3 hr ago', bio: 'Developer' },
+    { id: 4, first: 'Sneha', last: 'Patel', email: 'sneha@uservault.io', password: 'pass123', role: 'user', status: 'active', joined: '2024-03-15', lastActive: 'Yesterday', bio: 'Designer' },
+    { id: 5, first: 'Arjun', last: 'Nair', email: 'arjun@uservault.io', password: 'pass123', role: 'viewer', status: 'inactive', joined: '2024-04-02', lastActive: '5 days ago', bio: 'Intern' },
+    { id: 6, first: 'Kavya', last: 'Reddy', email: 'kavya@uservault.io', password: 'pass123', role: 'user', status: 'active', joined: '2024-04-20', lastActive: '30 min ago', bio: 'Product Manager' },
+  ],
+  activity: [
+    { action: 'Admin logged in', role: 'admin', time: '2 min ago', color: '#ff6584' },
+    { action: 'User Kavya registered', role: 'user', time: '30 min ago', color: '#6c63ff' },
+    { action: 'Role updated: Rahul → user', role: 'mod', time: '2 hr ago', color: '#ffa94d' },
+    { action: 'Password reset: Arjun', role: 'admin', time: '5 hr ago', color: '#ff6584' },
+    { action: 'New user: Sneha joined', role: 'user', time: 'Yesterday', color: '#6c63ff' },
+  ],
+  nextId: 7
+};
+ 
+const PERMISSIONS = {
+  admin:     { 'View Dashboard': true, 'Manage Users': true, 'Assign Roles': true, 'Delete Users': true, 'Edit Content': true, 'View Reports': true, 'Manage Settings': true, 'API Access': true },
+  moderator: { 'View Dashboard': true, 'Manage Users': false, 'Assign Roles': false, 'Delete Users': false, 'Edit Content': true, 'View Reports': true, 'Manage Settings': false, 'API Access': true },
+  user:      { 'View Dashboard': true, 'Manage Users': false, 'Assign Roles': false, 'Delete Users': false, 'Edit Content': false, 'View Reports': false, 'Manage Settings': false, 'API Access': true },
+  viewer:    { 'View Dashboard': true, 'Manage Users': false, 'Assign Roles': false, 'Delete Users': false, 'Edit Content': false, 'View Reports': false, 'Manage Settings': false, 'API Access': false },
+};
+ 
+const ROLE_COUNTS = () => {
+  const c = { admin: 0, moderator: 0, user: 0, viewer: 0 };
+  state.users.forEach(u => c[u.role]++);
+  return c;
+};
+ 
+// ════════════════════════════════
+// AUTH
+// ════════════════════════════════
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t, i) => t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register')));
+  document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+  document.getElementById('auth-error').style.display = 'none';
+}
+ 
+function fillDemo(email, pw) {
+  document.getElementById('login-email').value = email;
+  document.getElementById('login-password').value = pw;
+  switchAuthTab('login');
+}
+ 
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = '⚠ ' + msg;
+  el.style.display = 'block';
+}
+ 
+function handleLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pw = document.getElementById('login-password').value;
+  if (!email || !pw) { showAuthError('Please fill in all fields.'); return; }
+  const user = state.users.find(u => u.email === email && u.password === pw);
+  if (!user) { showAuthError('Invalid credentials. Try a demo account.'); return; }
+  if (user.status === 'inactive') { showAuthError('Account is inactive. Contact admin.'); return; }
+  loginUser(user);
+}
+ 
+function handleRegister() {
+  const first = document.getElementById('reg-first').value.trim();
+  const last = document.getElementById('reg-last').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pw = document.getElementById('reg-password').value;
+  const role = document.getElementById('reg-role').value;
+  if (!first || !last || !email || !pw) { showAuthError('All fields are required.'); return; }
+  if (pw.length < 6) { showAuthError('Password must be at least 6 characters.'); return; }
+  if (state.users.find(u => u.email === email)) { showAuthError('Email already registered.'); return; }
+  const newUser = { id: state.nextId++, first, last, email, password: pw, role, status: 'active', joined: new Date().toISOString().split('T')[0], lastActive: 'Just now', bio: '' };
+  state.users.push(newUser);
+  logActivity(`New user registered: ${first}`, 'user', '#6c63ff');
+  loginUser(newUser);
+}
+ 
+function loginUser(user) {
+  state.currentUser = user;
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  logActivity(`${user.first} ${user.last} signed in`, user.role, COLORS[user.role]);
+  initApp();
+}
+ 
+function logout() {
+  state.currentUser = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-password').value = '';
+  document.getElementById('auth-error').style.display = 'none';
+  switchAuthTab('login');
+}
+ 
+// ════════════════════════════════
+// APP INIT
+// ════════════════════════════════
+function initApp() {
+  const u = state.currentUser;
+  // Sidebar
+  document.getElementById('sidebar-avatar').textContent = u.first[0] + u.last[0];
+  document.getElementById('sidebar-avatar').style.background = ROLE_COLORS_BG[u.role];
+  document.getElementById('sidebar-avatar').style.color = COLORS[u.role];
+  document.getElementById('sidebar-name').textContent = u.first + ' ' + u.last;
+  document.getElementById('sidebar-role').textContent = u.role.toUpperCase();
+  nav('dashboard');
+}
+ 
+// ════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════
+function nav(page) {
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  const navEl = document.querySelector(`.nav-item[onclick="nav('${page}')"]`);
+  if (navEl) navEl.classList.add('active');
+  const pageEl = document.getElementById('page-' + page);
+  if (pageEl) pageEl.classList.add('active');
+  renderPage(page);
+}
+ 
+function renderPage(page) {
+  if (page === 'dashboard') renderDashboard();
+  else if (page === 'users') renderUsers();
+  else if (page === 'roles') renderRoles();
+  else if (page === 'profile') renderProfile();
+  else if (page === 'jwt') renderJWT();
+  else if (page === 'api') renderAPI();
+  else if (page === 'arch') {} // static
+}
+ 
+// ════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════
+function renderDashboard() {
+  const u = state.currentUser;
+  document.getElementById('stat-total').textContent = state.users.length;
+  document.getElementById('stat-active').textContent = state.users.filter(x => x.status === 'active').length;
+  document.getElementById('user-count-badge').textContent = state.users.length;
+ 
+  // Admin quick action
+  const aa = document.getElementById('dash-admin-actions');
+  if (u.role === 'admin') {
+    aa.innerHTML = `<button class="btn btn-primary" onclick="openAddUser()">+ Add User</button>`;
+  } else { aa.innerHTML = ''; }
+ 
+  // Recent users table
+  const tb = document.getElementById('dash-users-table');
+  tb.innerHTML = state.users.slice(0, 5).map(u => `
+    <tr>
+      <td><div class="avatar-cell">
+        <div class="avatar" style="background:${ROLE_COLORS_BG[u.role]};color:${COLORS[u.role]}">${u.first[0]}${u.last[0]}</div>
+        <div><div class="user-name">${u.first} ${u.last}</div><div class="user-email">${u.email}</div></div>
+      </div></td>
+      <td><span class="badge badge-${u.role}">${u.role}</span></td>
+      <td><span class="badge badge-${u.status}">${u.status}</span></td>
+      <td style="color:var(--text2);font-size:11px">${u.joined}</td>
+    </tr>`).join('');
+ 
+  // Activity log
+  const al = document.getElementById('activity-log');
+  al.innerHTML = state.activity.slice(0, 6).map(a => `
+    <div class="log-item">
+      <div class="log-dot" style="background:${a.color}"></div>
+      <div class="log-action">${a.action}</div>
+      <div class="log-time">${a.time}</div>
+    </div>`).join('');
+}
+ 
+// ════════════════════════════════
+// USERS
+// ════════════════════════════════
+function renderUsers(filter = '') {
+  const u = state.currentUser;
+  const canManage = u.role === 'admin';
+  const canEdit = u.role === 'admin' || u.role === 'moderator';
+ 
+  const btn = document.getElementById('add-user-btn-container');
+  btn.innerHTML = canManage ? `<button class="btn btn-primary" onclick="openAddUser()">+ Add User</button>` : '';
+ 
+  const notice = document.getElementById('users-perm-notice');
+  if (!canManage) {
+    notice.innerHTML = `<div class="denied-banner">⚠ You have read-only access to this page. Role required: <strong>Admin</strong> or <strong>Moderator</strong> to edit users.</div>`;
+  } else { notice.innerHTML = ''; }
+ 
+  const q = filter.toLowerCase();
+  const filtered = state.users.filter(x =>
+    `${x.first} ${x.last} ${x.email} ${x.role}`.toLowerCase().includes(q)
+  );
+ 
+  const tb = document.getElementById('users-table');
+  tb.innerHTML = filtered.map(usr => `
+    <tr>
+      <td><div class="avatar-cell">
+        <div class="avatar" style="background:${ROLE_COLORS_BG[usr.role]};color:${COLORS[usr.role]}">${usr.first[0]}${usr.last[0]}</div>
+        <div><div class="user-name">${usr.first} ${usr.last}</div><div class="user-email">${usr.email}</div></div>
+      </div></td>
+      <td><span class="badge badge-${usr.role}">${usr.role}</span></td>
+      <td><span class="badge badge-${usr.status}">${usr.status}</span></td>
+      <td style="color:var(--text2);font-size:11px">${usr.lastActive}</td>
+      <td>
+        <div style="display:flex;gap:6px">
+          ${canEdit ? `<button class="btn btn-ghost btn-sm" onclick="openEditUser(${usr.id})">✎ Edit</button>` : ''}
+          ${canManage && usr.id !== u.id ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${usr.id})">✕</button>` : ''}
+          ${!canEdit ? `<span style="font-size:11px;color:var(--text2)">Read-only</span>` : ''}
+        </div>
+      </td>
+    </tr>`).join('');
+}
+ 
+function filterUsers() {
+  renderUsers(document.getElementById('user-search').value);
+}
+ 
+// ════════════════════════════════
+// ADD / EDIT / DELETE USER
+// ════════════════════════════════
+function openAddUser() {
+  if (!can('Manage Users')) { showToast('Permission denied', 'error'); return; }
+  document.getElementById('modal-add-user').classList.add('open');
+}
+ 
+function addUser() {
+  const first = document.getElementById('new-first').value.trim();
+  const last = document.getElementById('new-last').value.trim();
+  const email = document.getElementById('new-email').value.trim();
+  const pass = document.getElementById('new-pass').value;
+  const role = document.getElementById('new-role').value;
+  if (!first || !last || !email || !pass) { showToast('All fields required', 'error'); return; }
+  if (state.users.find(u => u.email === email)) { showToast('Email already exists', 'error'); return; }
+  const u = { id: state.nextId++, first, last, email, password: pass, role, status: 'active', joined: new Date().toISOString().split('T')[0], lastActive: 'Just now', bio: '' };
+  state.users.push(u);
+  logActivity(`User created: ${first} ${last} (${role})`, 'admin', '#ff6584');
+  closeModal('modal-add-user');
+  document.getElementById('new-first').value = ''; document.getElementById('new-last').value = '';
+  document.getElementById('new-email').value = ''; document.getElementById('new-pass').value = '';
+  renderUsers(); renderDashboard();
+  document.getElementById('user-count-badge').textContent = state.users.length;
+  showToast(`User ${first} created!`, 'success');
+}
+ 
+function openEditUser(id) {
+  const u = state.users.find(x => x.id === id);
+  document.getElementById('edit-uid').value = id;
+  document.getElementById('edit-first').value = u.first;
+  document.getElementById('edit-last').value = u.last;
+  document.getElementById('edit-email').value = u.email;
+  document.getElementById('edit-role').value = u.role;
+  document.getElementById('edit-status').value = u.status;
+  document.getElementById('modal-edit-user').classList.add('open');
+}
+ 
+function saveEditUser() {
+  const id = parseInt(document.getElementById('edit-uid').value);
+  const u = state.users.find(x => x.id === id);
+  u.first = document.getElementById('edit-first').value.trim();
+  u.last = document.getElementById('edit-last').value.trim();
+  u.email = document.getElementById('edit-email').value.trim();
+  u.role = document.getElementById('edit-role').value;
+  u.status = document.getElementById('edit-status').value;
+  logActivity(`User updated: ${u.first} ${u.last}`, 'admin', '#ff6584');
+  closeModal('modal-edit-user');
+  renderUsers(); renderDashboard();
+  showToast('User updated', 'success');
+}
+ 
+function deleteUser(id) {
+  if (!can('Delete Users')) { showToast('Permission denied', 'error'); return; }
+  const u = state.users.find(x => x.id === id);
+  if (!confirm(`Delete ${u.first} ${u.last}?`)) return;
+  state.users = state.users.filter(x => x.id !== id);
+  logActivity(`User deleted: ${u.first} ${u.last}`, 'admin', '#ff6584');
+  renderUsers(); renderDashboard();
+  document.getElementById('user-count-badge').textContent = state.users.length;
+  showToast(`User ${u.first} deleted`, 'success');
+}
+ 
+// ════════════════════════════════
+// ROLES & PERMISSIONS
+// ════════════════════════════════
+function renderRoles() {
+  const rc = ROLE_COUNTS();
+  const roles = ['admin', 'moderator', 'user', 'viewer'];
+  const labels = { admin: '👑 Admin', moderator: '🛡 Moderator', user: '👤 User', viewer: '👁 Viewer' };
+ 
+  document.getElementById('role-grid').innerHTML = roles.map(role => `
+    <div class="role-card">
+      <div class="role-card-header">
+        <div class="role-dot" style="background:${COLORS[role]}"></div>
+        <div class="role-name">${labels[role]}</div>
+        <div class="role-count">${rc[role]} user${rc[role] !== 1 ? 's' : ''}</div>
+      </div>
+      <div class="perm-list">
+        ${Object.entries(PERMISSIONS[role]).map(([p, v]) => `
+          <div class="perm-item">
+            <span class="perm-check ${v ? 'perm-on' : 'perm-off'}">${v ? '✓' : '✗'}</span>
+            <span style="${v ? '' : 'color:var(--text2);text-decoration:line-through'}">${p}</span>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+ 
+  const perms = Object.keys(PERMISSIONS.admin);
+  document.getElementById('perm-matrix').innerHTML = perms.map(p => `
+    <tr>
+      <td style="font-size:12px">${p}</td>
+      ${roles.map(r => `<td style="text-align:center">
+        <span style="font-size:16px">${PERMISSIONS[r][p] ? '✓' : '✗'}</span>
+      </td>`).join('')}
+    </tr>`).join('');
+}// ════════════════════════════════
+// PROFILE
+// ════════════════════════════════
+function renderProfile() {
+  const u = state.currentUser;
+  document.getElementById('profile-card').innerHTML = `
+    <div class="profile-avatar" style="background:${ROLE_COLORS_BG[u.role]};color:${COLORS[u.role]}">${u.first[0]}${u.last[0]}</div>
+    <div class="profile-name">${u.first} ${u.last}</div>
+    <div style="color:var(--text2);font-size:12px;margin-top:4px">${u.email}</div>
+    <div style="margin-top:8px"><span class="badge badge-${u.role}">${u.role}</span></div>
+    ${u.bio ? `<div style="margin-top:12px;font-size:12px;color:var(--text2)">${u.bio}</div>` : ''}
+    <div class="profile-stat-row">
+      <div class="profile-stat">
+        <div class="profile-stat-val" style="color:${COLORS[u.role]}">${Object.values(PERMISSIONS[u.role]).filter(Boolean).length}</div>
+        <div class="profile-stat-lbl">Permissions</div>
+      </div>
+      <div class="profile-stat">
+        <div class="profile-stat-val" style="color:var(--accent3)">1</div>
+        <div class="profile-stat-lbl">Active Role</div>
+      </div>
+    </div>`;
+ 
+  document.getElementById('profile-details').innerHTML = `
+    <div class="info-field"><div class="info-label">First Name</div><div class="info-val">${u.first}</div></div>
+    <div class="info-field"><div class="info-label">Last Name</div><div class="info-val">${u.last}</div></div>
+    <div class="info-field"><div class="info-label">Email</div><div class="info-val">${u.email}</div></div>
+    <div class="info-field"><div class="info-label">Role</div><div class="info-val" style="color:${COLORS[u.role]}">${u.role}</div></div>
+    <div class="info-field"><div class="info-label">Status</div><div class="info-val" style="color:var(--accent3)">${u.status}</div></div>
+    <div class="info-field"><div class="info-label">Member Since</div><div class="info-val">${u.joined}</div></div>
+    <div class="info-field"><div class="info-label">User ID</div><div class="info-val" style="font-size:11px">uid_${String(u.id).padStart(6,'0')}</div></div>
+    <div class="info-field"><div class="info-label">Last Active</div><div class="info-val">${u.lastActive}</div></div>`;
+}
+ 
+function openEditProfile() {
+  const u = state.currentUser;
+  document.getElementById('prof-first').value = u.first;
+  document.getElementById('prof-last').value = u.last;
+  document.getElementById('prof-email').value = u.email;
+  document.getElementById('prof-bio').value = u.bio || '';
+  document.getElementById('modal-edit-profile').classList.add('open');
+}
+ 
+function saveProfile() {
+  const u = state.currentUser;
+  u.first = document.getElementById('prof-first').value.trim() || u.first;
+  u.last = document.getElementById('prof-last').value.trim() || u.last;
+  u.email = document.getElementById('prof-email').value.trim() || u.email;
+  u.bio = document.getElementById('prof-bio').value.trim();
+  // sync sidebar
+  document.getElementById('sidebar-name').textContent = u.first + ' ' + u.last;
+  document.getElementById('sidebar-avatar').textContent = u.first[0] + u.last[0];
+  logActivity(`Profile updated: ${u.first} ${u.last}`, u.role, COLORS[u.role]);
+  closeModal('modal-edit-profile');
+  renderProfile();
+  showToast('Profile saved!', 'success');
+}
+ 
+// ════════════════════════════════
+// JWT VIEWER
+// ════════════════════════════════
+function renderJWT() {
+  const u = state.currentUser;
+  const header = { alg: 'HS256', typ: 'JWT' };
+  const iat = Math.floor(Date.now() / 1000);
+  const payload = {
+    userId: `uid_${String(u.id).padStart(6,'0')}`,
+    email: u.email,
+    role: u.role,
+    permissions: Object.keys(PERMISSIONS[u.role]).filter(k => PERMISSIONS[u.role][k]),
+    iat,
+    exp: iat + 86400
+  };
+  const hb64 = btoa(JSON.stringify(header)).replace(/=/g,'');
+  const pb64 = btoa(JSON.stringify(payload)).replace(/=/g,'');
+  const sig = btoa(`HMACSHA256_secret_${u.id}_${iat}`).replace(/=/g,'').substring(0, 43);
+ 
+  document.getElementById('jwt-encoded').innerHTML =
+    `<span class="jwt-header">${hb64}</span><span class="jwt-dot">.</span><span class="jwt-payload">${pb64}</span><span class="jwt-dot">.</span><span class="jwt-sig">${sig}</span>`;
+ 
+  document.getElementById('jwt-header-decoded').textContent = JSON.stringify(header, null, 2);
+  document.getElementById('jwt-payload-decoded').textContent = JSON.stringify(payload, null, 2);
+}
+ 
+// ════════════════════════════════
+// API DOCS
+// ════════════════════════════════
+function renderAPI() {
+  const authEps = [
+    { m: 'POST', p: '/auth/register', d: 'Register a new user account', auth: 'Public' },
+    { m: 'POST', p: '/auth/login', d: 'Authenticate and receive JWT token', auth: 'Public' },
+    { m: 'POST', p: '/auth/logout', d: 'Invalidate current session token', auth: '🔐 JWT' },
+    { m: 'POST', p: '/auth/refresh', d: 'Refresh access token using refresh token', auth: '🔐 JWT' },
+  ];
+  const userEps = [
+    { m: 'GET', p: '/users', d: 'List all users (paginated)', auth: '🛡 Admin/Mod' },
+    { m: 'GET', p: '/users/:id', d: 'Get single user by ID', auth: '🔐 JWT' },
+    { m: 'PUT', p: '/users/:id', d: 'Update user profile details', auth: '🔐 JWT (self/admin)' },
+    { m: 'DELETE', p: '/users/:id', d: 'Delete user account permanently', auth: '👑 Admin only' },
+    { m: 'GET', p: '/users/me', d: 'Get authenticated user profile', auth: '🔐 JWT' },
+    { m: 'PUT', p: '/users/me/password', d: 'Change own password securely', auth: '🔐 JWT' },
+  ];
+  const roleEps = [
+    { m: 'GET', p: '/roles', d: 'List all available roles', auth: '🔐 JWT' },
+    { m: 'PUT', p: '/users/:id/role', d: 'Assign role to a user', auth: '👑 Admin only' },
+    { m: 'GET', p: '/permissions', d: 'List all system permissions', auth: '🛡 Admin/Mod' },
+    { m: 'GET', p: '/roles/:role/permissions', d: 'Get permissions for a role', auth: '🔐 JWT' },
+  ];
+ 
+  const renderEps = (eps) => eps.map(e => `
+    <div class="endpoint-item">
+      <span class="method method-${e.m.toLowerCase()}">${e.m}</span>
+      <span class="endpoint-path">${e.p}</span>
+      <span class="endpoint-desc">${e.d}</span>
+      <span class="endpoint-auth badge ${e.auth.includes('Admin') ? 'badge-admin' : e.auth === 'Public' ? 'badge-viewer' : 'badge-user'}">${e.auth}</span>
+    </div>`).join('');
+ 
+  document.getElementById('auth-endpoints').innerHTML = renderEps(authEps);
+  document.getElementById('user-endpoints').innerHTML = renderEps(userEps);
+  document.getElementById('role-endpoints').innerHTML = renderEps(roleEps);
+}
+ 
+// ════════════════════════════════
+// HELPERS
+// ════════════════════════════════
+function can(permission) {
+  return PERMISSIONS[state.currentUser.role][permission] === true;
+}
+ 
+function logActivity(action, role, color) {
+  state.activity.unshift({ action, role, time: 'Just now', color });
+  if (state.activity.length > 10) state.activity.pop();
+}
+ 
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+ 
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  document.getElementById('toast-icon').textContent = type === 'success' ? '✓' : '⚠';
+  t.className = `toast ${type} show`;
+  setTimeout(() => { t.className = `toast ${type}`; }, 3000);
+}
+ 
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+});
+</script>
+</body>
+</html>
